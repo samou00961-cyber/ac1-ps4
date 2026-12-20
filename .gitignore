@@ -1,0 +1,27 @@
+# Generated PKGs & temporary build directories
+output/*.pkg
+work/
+runtime/
+
+# Never commit copyrighted Xbox 360 ROMs, ISOs, or extracted game data
+game/*
+!game/PLACE_XBOX360_ROM_HERE.txt
+*.iso
+*.xex
+*.forge
+*.bik
+*.pkg
+*.elf
+*.oelf
+*.self
+*.prx
+*.sprx
+*.bin
+*.dds
+*.ttf
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc

@@ -1,0 +1,14 @@
+Place your Xbox 360 Assassin's Creed (2007) dump in this folder — either:
+
+  Option A (easiest): drop your .iso file directly here
+     e.g. game\Assassin's Creed (USA, Europe) (En,Fr,De,Es,It) (Rev 1).iso
+
+  Option B: copy your already-extracted Xbox 360 folder containing Data360.forge + Videos\
+     e.g. game\Data360.forge, game\Videos\, ...
+          or game\extracted\Data360.forge, ...
+
+Then simply run:
+  - Windows   : double-click BUILD_WINDOWS.bat
+  - Linux/WSL : ./build_pkg.sh
+
+No game files are ever committed to GitHub — this folder is ignored by .gitignore.
