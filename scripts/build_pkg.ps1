@@ -281,6 +281,40 @@ function Find-GameSource {
     return @{ Type = "dir"; Path = (Split-Path $dlg.FileName -Parent) }
 }
 
+$ExpectedXexTitleId = [uint32]0x555307D4
+$ExpectedXexMediaId = [uint32]0x15C1FA47
+$ExpectedXexEntry   = [Convert]::ToUInt32("828E4700", 16)
+$ExpectedXexSha256  = "6C1D69D58E5FC0FEEF6D5E48E45EA8B6B529B75E1ECE996359B7A47616316FC3"
+
+function Read-BEUInt32([byte[]]$Buf, [int]$Offset) {
+    return (([uint32]$Buf[$Offset] -shl 24) -bor ([uint32]$Buf[$Offset + 1] -shl 16) -bor ([uint32]$Buf[$Offset + 2] -shl 8) -bor [uint32]$Buf[$Offset + 3])
+}
+
+function Get-Xex2Info {
+    param([string]$XexPath)
+    $raw = [System.IO.File]::ReadAllBytes($XexPath)
+    if ($raw.Length -lt 24) { return @{ TitleId = $null; MediaId = $null; Entry = $null } }
+    $magic = [System.Text.Encoding]::ASCII.GetString($raw, 0, 4)
+    if ($magic -ne "XEX2") { return @{ TitleId = $null; MediaId = $null; Entry = $null } }
+    $optCnt = [int](Read-BEUInt32 $raw 20)
+    $titleId = $null
+    $mediaId = $null
+    $entry   = $null
+    for ($i = 0; $i -lt $optCnt; $i++) {
+        $off = 24 + ($i * 8)
+        if ($off + 8 -gt $raw.Length) { break }
+        $key = Read-BEUInt32 $raw $off
+        $val = Read-BEUInt32 $raw ($off + 4)
+        if ($key -eq [uint32]0x00010100) {
+            $entry = $val
+        } elseif ($key -eq [uint32]0x00040006 -and ([int64]$val + 16) -le $raw.Length) {
+            $mediaId = Read-BEUInt32 $raw ([int]$val)
+            $titleId = Read-BEUInt32 $raw ([int]$val + 12)
+        }
+    }
+    return @{ TitleId = $titleId; MediaId = $mediaId; Entry = $entry }
+}
+
 function Verify-ExtractedGame {
     param([string]$Dir, [string]$ChosenLang)
 
@@ -297,9 +331,25 @@ function Verify-ExtractedGame {
     )
     foreach ($r in $required) {
         if (-not (Test-Path (Join-Path $Dir $r))) {
-            throw "Missing Xbox 360 game file: $r in $Dir. Make sure your Assassin's Creed Xbox 360 dump (Title ID 555307D4) is complete."
+            throw "Missing Xbox 360 game file: $r in $Dir. Make sure your Assassin's Creed Xbox 360 dump (USA/Europe Rev 1, Title ID 555307D4) is complete."
         }
     }
+
+    $xexPath = Join-Path $Dir "default.xex"
+    $info    = Get-Xex2Info -XexPath $xexPath
+    $xexSha  = (Get-FileHash -Path $xexPath -Algorithm SHA256).Hash.ToUpper()
+    $tidStr  = if ($null -ne $info.TitleId) { $info.TitleId.ToString("X8") } else { "UNKNOWN" }
+    $midStr  = if ($null -ne $info.MediaId) { $info.MediaId.ToString("X8") } else { "UNKNOWN" }
+    $entStr  = if ($null -ne $info.Entry)   { "0x" + $info.Entry.ToString("X8") } else { "UNKNOWN" }
+    if ($xexSha -ne $ExpectedXexSha256 -or $info.Entry -ne $ExpectedXexEntry -or $info.TitleId -ne $ExpectedXexTitleId) {
+        throw @"
+Unsupported default.xex revision/region (would blackscreen on PS4)!
+  Detected : Title ID=$tidStr  Media ID=$midStr  Entry=$entStr  SHA-256=$xexSha
+  Expected : Title ID=$($ExpectedXexTitleId.ToString("X8"))  Media ID=$($ExpectedXexMediaId.ToString("X8"))  Entry=0x$($ExpectedXexEntry.ToString("X8"))  SHA-256=$ExpectedXexSha256
+  Required : Assassin's Creed (USA, Europe) (En,Fr,De,Es,It) (Rev 1).
+"@
+    }
+    Write-Host ("[OK] Verified default.xex: Title ID={0}, Media ID={1}, Entry={2} (Rev 1)" -f $tidStr, $midStr, $entStr) -ForegroundColor Green
 
     $langs = @()
     foreach ($pair in @(

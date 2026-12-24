@@ -228,6 +228,30 @@ def find_game_source(explicit: str | None) -> tuple[str, pathlib.Path]:
     return find_game_source(raw)
 
 
+EXPECTED_XEX_TITLE_ID = 0x555307D4
+EXPECTED_XEX_MEDIA_ID = 0x15C1FA47
+EXPECTED_XEX_ENTRY = 0x828E4700
+EXPECTED_XEX_SHA256 = "6C1D69D58E5FC0FEEF6D5E48E45EA8B6B529B75E1ECE996359B7A47616316FC3"
+
+
+def read_xex2_info(xex_path: pathlib.Path) -> tuple[int | None, int | None, int | None]:
+    raw = xex_path.read_bytes()
+    if len(raw) < 24 or raw[:4] != b"XEX2":
+        return (None, None, None)
+    opt_cnt = struct.unpack_from(">I", raw, 20)[0]
+    title_id = media_id = entry = None
+    for i in range(opt_cnt):
+        off = 24 + i * 8
+        if off + 8 > len(raw):
+            break
+        key, val = struct.unpack_from(">II", raw, off)
+        if key == 0x00010100:
+            entry = val
+        elif key == 0x00040006 and val + 16 <= len(raw):
+            media_id, _ver, _base_ver, title_id = struct.unpack_from(">IIII", raw, val)
+    return (title_id, media_id, entry)
+
+
 def verify_extracted_game(game_dir: pathlib.Path, lang: str) -> None:
     required = (
         "Data360.forge",
@@ -243,6 +267,23 @@ def verify_extracted_game(game_dir: pathlib.Path, lang: str) -> None:
     for r in required:
         if not (game_dir / r).is_file():
             raise RuntimeError(f"Missing Xbox 360 game file: {r} in {game_dir}")
+
+    xex_path = game_dir / "default.xex"
+    title_id, media_id, entry = read_xex2_info(xex_path)
+    xex_sha = sha256_file(xex_path)
+    tid_s = f"{title_id:08X}" if title_id is not None else "UNKNOWN"
+    mid_s = f"{media_id:08X}" if media_id is not None else "UNKNOWN"
+    ent_s = f"0x{entry:08X}" if entry is not None else "UNKNOWN"
+    if xex_sha != EXPECTED_XEX_SHA256 or entry != EXPECTED_XEX_ENTRY or title_id != EXPECTED_XEX_TITLE_ID:
+        raise RuntimeError(
+            "Unsupported default.xex revision/region (would blackscreen on PS4)!\n"
+            f"  Detected : Title ID={tid_s}  Media ID={mid_s}  Entry={ent_s}  SHA-256={xex_sha}\n"
+            f"  Expected : Title ID={EXPECTED_XEX_TITLE_ID:08X}  Media ID={EXPECTED_XEX_MEDIA_ID:08X}  "
+            f"Entry=0x{EXPECTED_XEX_ENTRY:08X}  SHA-256={EXPECTED_XEX_SHA256}\n"
+            "  Required : Assassin's Creed (USA, Europe) (En,Fr,De,Es,It) (Rev 1)."
+        )
+    print(f"[OK] Verified default.xex: Title ID={tid_s}, Media ID={mid_s}, Entry={ent_s} (Rev 1)", flush=True)
+
     langs = [
         lbl
         for lbl, fn in (

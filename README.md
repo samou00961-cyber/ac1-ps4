@@ -73,7 +73,12 @@ Measured directly on a **standard (non-Pro) PS4**:
 
 > **Important:** this repository contains **zero original game files** (no `.iso`, no `.forge`, no videos, no prebuilt `.pkg`). You must provide **your own Xbox 360 copy** of *Assassin's Creed* (2007).
 
-- **Base version:** Xbox 360 **USA / Europe** retail release (`Title ID: 555307D4`).
+- **Base version:** Xbox 360 **USA / Europe** retail release **Rev 1** (`En,Fr,De,Es,It`).
+  - `Title ID:` `555307D4`
+  - `Media ID:` `15C1FA47`
+  - `Entry Point:` `0x828E4700`
+  - `default.xex` SHA-256: `6C1D69D58E5FC0FEEF6D5E48E45EA8B6B529B75E1ECE996359B7A47616316FC3`
+  - *(The build script verifies `default.xex` automatically and rejects Rev 0 / other regions before packaging to prevent a black screen on launch.)*
 - **Accepted input formats:**
   1. **Raw Xbox 360 `.iso` file** *(extracted automatically by the script)*
   2. **Already-extracted folder** containing `Data360.forge`, `Data360_*.forge`, `default.xex`, and `Videos/`
